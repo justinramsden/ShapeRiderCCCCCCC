@@ -105,7 +105,7 @@ body[data-lay="D"] #ult .pw:nth-child(3){position:fixed;left:8px;top:calc(50% - 
 #tune .row button{flex:1;background:var(--snow);border:2px solid var(--ink);border-radius:3px;padding:5px 6px;cursor:pointer}
 </style>
 <details id="tune">
-  <summary>Tune <small style="font-weight:400;color:var(--mute)">build 40</small></summary>
+  <summary>Tune <small style="font-weight:400;color:var(--mute)">build 41</small></summary>
   <div class="in">
     <label class="chk"><input id="c_card" type="checkbox" checked> Trick card</label>
     <label class="chk"><input id="c_dir" type="checkbox"> Director readout</label>
@@ -1926,7 +1926,22 @@ function draw(dt){
   trace(rp.pts);ctx.fillStyle=r.state===3||flash?col:rp.back?C.back:C.paper;ctx.fill();
   ctx.strokeStyle=col;ctx.lineWidth=r.boostT>0||r.ult||r.rush>0?7:4;ctx.stroke();
   {const n2=rp.pts.length/2,i1=(n2/4|0)*2,i2=(3*n2/4|0)*2;ctx.lineWidth=2.5;ctx.globalAlpha*=0.55;ctx.beginPath();ctx.moveTo(rp.pts[i1],rp.pts[i1+1]);ctx.lineTo(rp.pts[i2],rp.pts[i2+1]);ctx.stroke();ctx.globalAlpha/=0.55}      // a belt across the body: spin and flips can be read at a glance
-  ctx.fillStyle=r.state===3&&!flash?C.paper:C.hot;ctx.beginPath();ctx.arc(r.bx+rp.A*0.55*rp.ca,r.by+rp.A*0.55*rp.sa,3.2,0,7);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle=r.state===3&&!flash?C.paper:C.hot;ctx.beginPath();ctx.arc(r.bx+rp.A*0.55*rp.ca,r.by+rp.A*0.55*rp.sa,3.2,0,7);ctx.fill();
+  // what is being carried rides on the body, so it turns with every spin, flip and roll: shield plates on the back, the sword held out front
+  {const B=r.b*(1-r.sq)*r.scale,A=rp.A,k=r.scale;let cr=Math.cos(r.rollA);if(Math.abs(cr)<0.09)cr=cr<0?-0.09:0.09;
+    const P=(lx,ly)=>[r.bx+lx*rp.ca-ly*cr*rp.sa,r.by+lx*rp.sa+ly*cr*rp.ca];
+    const ns=r.own.shield||0;for(let j=0;j<ns;j++){const o=(3+6*j)*k,t=4*k;ctx.beginPath();          // a curved plate hugging the back of the body; a second one sits outside the first
+      for(let i=0;i<=12;i++){const a=Math.PI*(0.78+0.64*i/12),q=P((A+o+t)*Math.cos(a),(B+o+t)*Math.sin(a));ctx.lineTo(q[0],q[1])}
+      for(let i=12;i>=0;i--){const a=Math.PI*(0.78+0.64*i/12),q=P((A+o)*Math.cos(a),(B+o)*Math.sin(a));ctx.lineTo(q[0],q[1])}
+      ctx.closePath();ctx.fillStyle='#1b8a9e';ctx.fill();ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.stroke()}
+    if(r.sword>0){const a0=-0.95,hx=A*0.9*Math.cos(a0),hy=B*0.9*Math.sin(a0),dx=Math.cos(-0.7),dy=Math.sin(-0.7),L=34*k,g=6*k;   // gripped at the front shoulder, blade forward and up
+      const h=P(hx,hy),t=P(hx+dx*L,hy+dy*L),g1=P(hx+dx*3*k-dy*g,hy+dy*3*k+dx*g),g2=P(hx+dx*3*k+dy*g,hy+dy*3*k-dx*g),pm=P(hx-dx*5*k,hy-dy*5*k);
+      ctx.strokeStyle=C.ink;ctx.lineWidth=5*k;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(h[0],h[1]);ctx.lineTo(t[0],t[1]);ctx.stroke();
+      ctx.strokeStyle='#cfd8de';ctx.lineWidth=2.4*k;ctx.beginPath();ctx.moveTo(h[0],h[1]);ctx.lineTo(t[0],t[1]);ctx.stroke();
+      ctx.strokeStyle=C.ink;ctx.lineWidth=3*k;ctx.beginPath();ctx.moveTo(g1[0],g1[1]);ctx.lineTo(g2[0],g2[1]);ctx.stroke();ctx.lineCap='butt';
+      ctx.fillStyle=C.coin;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(pm[0],pm[1],3*k,0,7);ctx.fill();ctx.stroke();
+      for(let j=0;j<r.sword;j++){const q=P(hx+dx*(13+7*j)*k,hy+dy*(13+7*j)*k);ctx.fillStyle=C.coin;ctx.beginPath();ctx.arc(q[0],q[1],2*k,0,7);ctx.fill()}}}   // a gold stud for each strike left
+  ctx.globalAlpha=1;
 
   // ---- screen space ----
   {const who=noteUp&&noteUp.who&&!tipEl.hidden?noteUp.who:null;if(who&&(!npcW||npcW.who!==who))npcW={who,off:900};
@@ -1991,9 +2006,7 @@ function draw(dt){
   ctx.fillStyle=C.ink;ctx.fillText(String(r.tp),hx+18,hy+1);hx+=18+ctx.measureText(String(r.tp)).width+12;
   {const bi=beltOf(SAVE.life);beltChip(hx,hy-7,24,13,bi);hx+=31;ctx.fillStyle=C.ink;ctx.font='700 13px '+FONT;const rt=fmtN(rate)+'/min';ctx.fillText(rt,hx,hy+1);hx+=ctx.measureText(rt).width+8;
     ctx.fillStyle=C.mute;ctx.font='11px '+FONT;const bt='best '+fmtN(SAVE.best);ctx.fillText(bt,hx,hy+1);hx+=ctx.measureText(bt).width+12;
-    // what is being carried: a ring for each shield, a blade with a pip for each strike left in the sword
-    ctx.strokeStyle=C.ink;ctx.lineWidth=1.5;for(let k=0;k<(r.own.shield||0);k++){ctx.fillStyle='#1b8a9e';ctx.beginPath();ctx.arc(hx+6,hy,6,0,7);ctx.fill();ctx.stroke();hx+=16}
-    if(r.sword>0){ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(hx,hy+6);ctx.lineTo(hx+12,hy-7);ctx.moveTo(hx+1,hy+1);ctx.lineTo(hx+6,hy+6);ctx.stroke();for(let k=0;k<r.sword;k++){ctx.fillStyle=C.coin;ctx.beginPath();ctx.arc(hx+18+k*6,hy,2,0,7);ctx.fill()}}}
+    }
   // collected coins fly home to the counter, faster as they go; the counter jumps as each lands
   for(let i=flyers.length-1;i>=0;i--){const f=flyers[i];f.t+=dt;const k=Math.min(1,f.t/0.42),e=k*k,u=1-e,tx=18,ty=hy,cx=(f.x+tx)/2,cy=Math.min(f.y,ty)-50,x=u*u*f.x+2*u*e*cx+e*e*tx,y=u*u*f.y+2*u*e*cy+e*e*ty;
     ctx.fillStyle=C.coin;ctx.strokeStyle=C.ink;ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,5+3*f.k*(1-k),0,7);ctx.fill();ctx.stroke();if(k>=1){flyers.splice(i,1);coinBump=1}}
