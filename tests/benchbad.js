@@ -1,0 +1,4 @@
+// does the bench catch a bad add-on? two deliberately broken cards
+const fs=require('fs');let src=fs.readFileSync(require('path').join(__dirname,'bench.js'),'utf8');
+src=src.replace("const names=Object.keys(createSim(1,base(),PACKS).cards);","PACKS.push(api=>{let last=null;api.card('bad_mover',{build(){if(last)for(let j=0;j<=last.tracks[0].n;j++)last.tracks[0].y[j]+=30;last=api.build('flow');return last}});api.card('bad_numbers',{build(){const p=api.pen();api.zone({x0:p.x,x1:p.x+900,g:NaN});return api.build('flow')}});api.card('creature_ok',{kind:'creature',build(){const p=api.build('flow');api.addEnt({x:p.x1-200,y:0,step(dt,e){e.t=(e.t||0)+dt}});return p}})});const names=['bad_mover','bad_numbers','creature_ok'];");
+src=src.replace(/\/\/ natural play[\s\S]*$/,'');fs.writeFileSync(require('path').join(__dirname,'_benchbad.js'),src);

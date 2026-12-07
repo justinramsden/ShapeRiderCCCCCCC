@@ -1,0 +1,20 @@
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
+const p=await b.newPage({viewport:{width:712,height:297},deviceScaleFactor:2,hasTouch:true});
+const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+await p.goto('file://'+require('path').join(require('path').dirname(require('path').resolve(process.argv[1])),'..','index.html'));await p.waitForTimeout(500);
+await p.locator('#tip').tap();await p.waitForTimeout(300);
+await p.evaluate(()=>{begin();auStart();lastSound='land'});
+await p.locator('#b_menu').tap();await p.waitForTimeout(300);await p.screenshot({path:'e_menu.png'});
+console.log('menu',JSON.stringify(await p.evaluate(()=>({kind:noteUp&&noteUp.kind,hold:noteHold,idle:sim.D.idle,box:tipEl.getBoundingClientRect().toJSON()}))));
+await p.locator('#tip button[data-m="ed"]').tap();await p.waitForTimeout(300);
+const before=await p.evaluate(()=>JSON.stringify(SOUNDS[edSound]));
+const pad=await p.locator('#tip .pad').boundingBox();
+await p.mouse.move(pad.x+20,pad.y+pad.height-20);await p.mouse.down();await p.mouse.move(pad.x+pad.width*0.8,pad.y+pad.height*0.25,{steps:8});await p.mouse.up();await p.waitForTimeout(300);
+await p.screenshot({path:'e_ed.png'});
+console.log('editing',await p.evaluate(()=>edSound),'\n before',before,'\n after ',await p.evaluate(()=>JSON.stringify(SOUNDS[edSound])),'\n saved',await p.evaluate(()=>!!localStorage.getItem('shapeRider.sounds')),'tones made',await p.evaluate(()=>AU.made),'box',JSON.stringify(await p.evaluate(()=>tipEl.getBoundingClientRect().toJSON())));
+await p.locator('#tip button[data-e="pair"]').tap();await p.waitForTimeout(200);console.log('pair',await p.evaluate(()=>PAIRS[edPair].join('/')));
+await p.locator('#tip button[data-e="share"]').tap();await p.waitForTimeout(200);console.log('share',await p.evaluate(()=>window.shareLine));
+await p.locator('#tip button[data-e="reset"]').tap();await p.waitForTimeout(200);console.log('reset ok',await p.evaluate(()=>JSON.stringify(SOUNDS[edSound])===JSON.stringify(SOUNDS0[edSound])));
+await p.locator('#tip button[data-e="snd"]').tap();await p.waitForTimeout(200);console.log('next sound',await p.evaluate(()=>edSound));
+await p.locator('#tip button[data-e="go"]').tap();await p.waitForTimeout(300);console.log('closed',JSON.stringify(await p.evaluate(()=>({up:noteUp,hold:noteHold,hidden:tipEl.hidden}))),'errors',errs);
+await b.close()})()
