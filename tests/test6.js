@@ -4,7 +4,7 @@ const createSim=new Function(src+';return createSim')();
 const t5=fs.readFileSync('test5.js','utf8');
 const bots=new Function('return '+t5.split('const bots=')[1].split('\nfunction run')[0].trim().replace(/;$/,''))();
 function lcg(seed){let rs=seed>>>0;return()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296}}
-const DEF={g:1400,heavy:1.9,float:0.45,pop:620,spin:7,rail:1,challenge:1,vmin:180,look:1700};
+const DEF={g:1400,heavy:1.9,float:0.45,pop:620,spin:7,rail:1,challenge:1,vmin:50,look:1700};
 // a middling player: plays like the skilled script but simply fails to react to a share of hazards and lips
 function medium(miss){const seen=new Map();return(sim,st,inp)=>{
   const r=sim.r,p=sim.pieces[r.pi],t=p.tracks[r.ti];

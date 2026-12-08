@@ -1,7 +1,7 @@
 const fs=require('fs');const h=fs.readFileSync(require('path').join(require('path').dirname(require('path').resolve(process.argv[1])),'..','index.html'),'utf8');
 const src=h.split('//SIM-START')[1].split('//SIM-END')[0];
 const createSim=new Function(src+';return createSim')();
-const DEF={g:1400,heavy:1.9,float:0.45,pop:620,spin:7,rail:1,challenge:1,vmin:180,look:1700};
+const DEF={g:1400,heavy:1.9,float:0.45,pop:620,spin:7,rail:1,challenge:1,vmin:50,look:1700};
 function lcg(seed){let rs=seed>>>0;return()=>{rs=(rs*1664525+1013904223)>>>0;return rs/4294967296}}
 const bots={
   idle(){},

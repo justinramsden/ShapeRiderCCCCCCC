@@ -1,7 +1,7 @@
 const fs=require('fs');const h=fs.readFileSync(require('path').join(require('path').dirname(require('path').resolve(process.argv[1])),'..','index.html'),'utf8');
 const createSim=new Function(h.split('//SIM-START')[1].split('//SIM-END')[0]+';return createSim')();
 const PACKS=new Function(h.split('//PACK-START')[1].split('//PACK-END')[0]+';return SHAPE_PACKS')();
-const base=()=>({g:1400,heavy:1.9,float:0.45,pop:620,hold:1,spin:7,rail:1,challenge:1,vmin:180,look:1700,audit:true});
+const base=()=>({g:1400,heavy:1.9,float:0.45,pop:620,hold:1,spin:7,rail:1,challenge:1,vmin:50,look:1700,audit:true});
 function runCard(name,bot,secs,extra){const sim=createSim(77,base(),PACKS.concat(extra||[])),r=sim.r,D=sim.D;D.force=name;let stuck=0,lastX=r.x,broke=false,maxAir=0,dist=0,px=r.x,py=r.y;
   for(let i=0;i<120*secs;i++){const inp={heavy:false,holdMs:0,flat:false,hang:false,rheld:false,emits:[],jump:false,drag:0,ult:0,rush:false,up:0};
     if(bot==='busy'){D.attn=1;D.lastInput=r.time;const pc=sim.pieces[r.pi];

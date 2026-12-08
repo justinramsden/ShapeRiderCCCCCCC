@@ -1,7 +1,7 @@
 const fs=require('fs');const h=fs.readFileSync(require('path').join(require('path').dirname(require('path').resolve(process.argv[1])),'..','index.html'),'utf8');
 const createSim=new Function(h.split('//SIM-START')[1].split('//SIM-END')[0]+';return createSim')();
 const PACKS=new Function(h.split('//PACK-START')[1].split('//PACK-END')[0]+';return SHAPE_PACKS')();
-const base=()=>({g:1400,heavy:1.9,float:0.45,pop:620,hold:1,spin:7,rail:1,challenge:1,vmin:180,look:1700});
+const base=()=>({g:1400,heavy:1.9,float:0.45,pop:620,hold:1,spin:7,rail:1,challenge:1,vmin:50,look:1700});
 const look=(sim,P,st)=>{const tw=sim.D.idle?950:Math.max(1100,Math.min(2300,1000+sim.r.speed*0.9));st.vw+=(tw-st.vw)*0.015;P.look=st.vw*0.74+(sim.D.rest?70:320)};
 const reach=(sim,p)=>p.coins.filter(c=>{const t=p.tracks[p.main];return !p.curve&&Math.abs(c.y-sim.tY(t,c.x))<52}).length;
 let agg={startReach:0,idleReach:0,idleJump:0,idlePieces:0,tempt:0,hitsIdle:0,fallsIdle:0,toCalm:[],v:[],resume:[]};

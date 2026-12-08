@@ -9,7 +9,7 @@
 /* Cold snow field, navy ink line. One colour per idea: heavy indigo, air teal, rail amber, coins gold, danger red. The whole screen is the control surface; only the ultimates are buttons. */
 :root{--snow:#e7edf1;--ink:#12222e;--mute:#6f818d;--hot:#d7263d;--air:#1b8a9e;--panel:#f6f9fb;color-scheme:light;
 --body:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
-html,body{height:100%;margin:0;background:var(--snow);color:var(--ink);font:13px/1.4 var(--body);overflow:hidden;overscroll-behavior:none;
+html,body{position:fixed;inset:0;width:100%;height:100%;margin:0;background:var(--snow);color:var(--ink);font:13px/1.4 var(--body);overflow:hidden;overscroll-behavior:none;
 -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -45,7 +45,7 @@ background:linear-gradient(to top,rgba(27,138,158,.32) var(--p),var(--panel) var
 .ult small{display:block;font-weight:400;font-size:12px}
 .ult svg{width:10px;height:10px;fill:currentColor;margin-right:3px}
 .ult.ready{background:var(--ink);color:var(--snow);box-shadow:0 0 0 3px rgba(27,138,158,.6)}
-.ult.live{background:var(--hot);border-color:var(--hot);color:#fff}
+.ult.live{background:#7b3fd0;border-color:#7b3fd0;color:#fff}
 .ult.lock{border-color:var(--hot);color:var(--hot);animation:shake .35s}
 .ult.gold{background:linear-gradient(to top,rgba(242,194,48,.5) var(--p),var(--panel) var(--p))}
 .ult.gold.ready{background:#f2c230;color:var(--ink);box-shadow:0 0 0 3px rgba(242,194,48,.6)}
@@ -105,7 +105,7 @@ body[data-lay="D"] #ult .pw:nth-child(3){position:fixed;left:8px;top:calc(50% - 
 #tune .row button{flex:1;background:var(--snow);border:2px solid var(--ink);border-radius:3px;padding:5px 6px;cursor:pointer}
 </style>
 <details id="tune">
-  <summary>Tune <small style="font-weight:400;color:var(--mute)">build 41</small></summary>
+  <summary>Tune <small style="font-weight:400;color:var(--mute)">build 55</small></summary>
   <div class="in">
     <label class="chk"><input id="c_card" type="checkbox" checked> Trick card</label>
     <label class="chk"><input id="c_dir" type="checkbox"> Director readout</label>
@@ -129,6 +129,7 @@ body[data-lay="D"] #ult .pw:nth-child(3){position:fixed;left:8px;top:calc(50% - 
     <label>Rail wobble <output id="o_rail"></output><input id="s_rail" type="range" min="0.3" max="2" step="0.1"></label>
     <div class="row">
       <button id="b_restart" type="button">Restart</button>
+      <button id="b_defaults" type="button">Reset to defaults</button>
       <button id="b_copy" type="button">Copy settings</button>
       <button id="b_bench" type="button">Test add-ons</button>
       <button id="b_place" type="button">Button test</button>
@@ -179,6 +180,10 @@ function createSim(seed,P,packs){
   // usual speed. The slopes it lays stay about as steep as ever, so a fast run looks like a normal run, only faster.
   const drag=v=>(0.08*v+0.00045*v*v)/(r.pace*r.pace);  // friction on the line: gentle when slow, firm when fast, so speed is spent rather than hoarded
   const airDrag=v=>(0.06*v+0.00015*v*v)/(r.pace*r.pace); // the air takes a little too
+  // THE CRAWL (build 48). A bump or a hit drops the rider to a crawl (P.vmin, 50). It never stops: below the crawl a hard push holds it,
+  // and below EASE_V the ground always gives at least EASE_A of acceleration, uphill and on the flat too, so a crawl lasts about two
+  // seconds and then the rider is back to the old slowest speed. Without it a slow rider would creep along flat decks and up ramps.
+  const EASE_V=180,EASE_A=70,ease=(v,acc)=>v<P.vmin?acc+900:v<EASE_V&&acc<EASE_A?EASE_A:acc;
 
   // ---------- track maths: a track is a row of heights, one every DX ----------
   function mkTrack(xs,y){return{x0:xs,x1:xs+(y.length-1)*DX,n:y.length-1,y,obs:[],kind:null,rail:null,lip:false,s1:0}}
@@ -200,7 +205,7 @@ function createSim(seed,P,packs){
   // speed a rider would have after coasting a slope program (optionally going heavy on every downhill)
   function coast(v0,s0,segs,heavy){
     let v=v0,x=0,L=0;for(const g of segs)L+=g[0];const sl=slopeWalker(s0,segs);
-    for(let i=0;i<4000&&x<L;i++){const m=sl(x),q=Math.sqrt(1+m*m);let acc=gPen()*(heavy&&m>0.05?P.heavy:1)*m/q-drag(v);if(v<P.vmin)acc+=900;v=Math.max(60,v+acc/60);x+=Math.max(1,v/q/60)}
+    for(let i=0;i<4000&&x<L;i++){const m=sl(x),q=Math.sqrt(1+m*m);let acc=ease(v,gPen()*(heavy&&m>0.05?P.heavy:1)*m/q-drag(v));v=Math.max(40,v+acc/60);x+=Math.max(1,v/q/60)}
     return v;
   }
   // how far a rider flies off a lip of slope m at speed v, with an upward kick J, before dropping `drop` below the lip
@@ -387,7 +392,7 @@ function createSim(seed,P,packs){
         for(let i=e.beams.length-1;i>=0;i--){const b=e.beams[i];b.t+=dt;if(b.t>b.warn+b.live){e.beams.splice(i,1);continue}
           if(b.t>=b.warn&&!b.hit&&r.x>=b.x0-12&&r.x<=b.x1+12&&r.side>0&&r.safeT<=0&&gy(r.x)-r.y<40){b.hit=true;
             if(r.own.shield>0){r.own.shield--;r.shT=r.time;r.safeT=1;say('SHIELD')}
-            else{r.hits++;r.hitT=0.45;r.safeT=1.2;r.v=Math.min(r.v,P.vmin*1.2);r.vx=Math.min(r.vx,P.vmin*1.2);r.pace=1+(r.pace-1)*0.5;r.paceT=-9;r.sqv+=8;say('BLASTED');e.gap=Math.max(e.gap,700)}}}
+            else{r.hits++;r.hitT=0.45;r.safeT=1.2;r.v=Math.min(r.v,P.vmin*1.2);r.vx=Math.min(r.vx,P.vmin*1.2);lose('hit');r.sqv+=8;say('BLASTED');e.gap=Math.max(e.gap,700)}}}
         if(e.t>90&&!e.dead){e.dead=1;e.deadT=r.time;e.beams.length=0;say('THE ARK SAILS AWAY');note('boss',0,'escaped')}},
       draw(g,e,time){const ink='#12202c',gold='#f2c230',red='#d7263d',dark='#b3122b',dt=time-e.deadT,X=e.x,Y=e.y;g.lineCap='round';g.lineJoin='round';
         // beams first: the warning is a dashed outline over the ground with a dotted line up to the port; then the beam itself
@@ -644,7 +649,7 @@ function createSim(seed,P,packs){
       else for(const k of[-46,0,46])p.coins.push({x:x+k,y:tY(t,x+k)-sd*(k?56:70),got:false})});
     return p};
   // WALLS: paper (low) or string (tall), standing on top of the line. Jump them, ride under the line beneath them, or go straight
-  // through with a sword (it cuts them clean and costs the sword nothing), a shield, or RUSH. Hit one without any of those and it
+  // through with a sword (it cuts them clean and costs the sword nothing), or a shield. Hit one without any of those and it
   // tears, but it knocks you back to a crawl. Every wall can be jumped: the sword is never the only way past.
   F.wall=()=>{
     const kind=D.d>0.45&&rnd()<0.6?'string':'paper',h=kind==='string'?92:62,dv=kind==='string'?0.6:0.4;
@@ -658,10 +663,8 @@ function createSim(seed,P,packs){
   //   gnat: hovers over the line with a gold spot underneath. Leap up into it and it pops into coins, worth more the more tricks are
   //     in that jump. A sword reaches it from 40 lower. Harmless: it is there to be hunted.
   //   crawler: a shell that walks back along the line toward you. Jump it, come down on it from above (a stomp that bounces you), ride
-  //     under the line, or go through with RUSH. A sword kills it. Touch it with no sword and you bump: your speed is lost, it walks on.
-  // THE TOUCHING RULE, for anyone on the Line: a sword kills anyone without a shield or armour, in a splatter. A sword against a shield,
-  // or no weapon on either side, is a bump: you lose your speed and they go on past behind you. An armed one against a rider with no
-  // sword is a hit, unless a shield takes it. Jumping over them is always the better way.
+  //     or ride the other side of the line. RUSH is speed and nothing more (build 53): it breaks nothing. It is ARMOURED: a sword breaks on it and you are hit; a shield takes the blow and is spent.
+  // What a touch does is THE TOUCHING RULE, further down: one table for every enemy. Jumping over them is always the better way.
   function splat(g,X,Y,k,n){const ink='#12202c',red='#d7263d';for(let i=0;i<n;i++){const a=i*2.399,sp=110+(i*53%230),px=X+Math.cos(a)*sp*k*0.7,py=Y+Math.sin(a)*sp*k*0.7-70*k+380*k*k;
     g.fillStyle=i%6?red:ink;g.beginPath();g.arc(px,py,(3+(i%5)*2.2)*Math.max(0.15,1-k/2.2),0,7);g.fill()}}
   function trickCount(){return Object.keys(r.chains).length+Object.keys(r.lch).length+(r.spun?1:0)+r.rolls}
@@ -675,23 +678,20 @@ function createSim(seed,P,packs){
       g.fillStyle='#f6f7f9';g.beginPath();g.arc(X,Y,11,0,7);g.fill();g.stroke();g.fillStyle=ink;g.beginPath();g.arc(X+4,Y-3,2.2,0,7);g.fill();
       g.fillStyle=gold;g.beginPath();g.arc(X,Y+12,5,0,7);g.fill();g.stroke()}};                                                     // the spot to hit
     ents.push(e);return e}
-  function crawler(x,t,v){const e={kind:'crawler',x,t,v,y:0,dead:0,deadT:0,hitDone:false,passed:false,
+  function crawler(x,t,v,side){const e={kind:'crawler',x,t,v,side:side||1,y:0,dead:0,deadT:0,hitDone:false,passed:false,
     step(dt,e){if(e.dead){if(r.time-e.deadT>(e.dead===3?2:0.9))e.done=true;return}
       if(!D.away&&e.x>e.t.x0+30)e.x+=e.v*dt;e.y=tY(e.t,e.x);
-      if(D.away||e.hitDone)return;const dx=Math.abs(r.x-e.x),top=r.sideS>0;
+      if(D.away||e.hitDone)return;const dx=Math.abs(r.x-e.x),top=r.sideS*e.side>0;
       if(!e.passed&&r.x>e.x+20){e.passed=true;if(r.time-r.actT<1.2)outcome(true,0.4)}
       if(dx>=30||!top)return;
-      const alt=e.y-r.y;
-      if(!r.on&&r.vy>0&&alt>=8&&alt<60){e.dead=2;e.deadT=r.time;r.vy=-430;r.score+=250+100*trickCount();r.tp+=120;r.sqv+=5;say('STOMP');note('cleared',0.4,'crawler');return}
-      if(r.on||alt<32){if(r.sword>0){e.dead=3;e.deadT=r.time;r.kills++;r.score+=150;r.tp+=60;r.sqv+=5;say('CUT');return}      // a sword kills anyone without a shield
-        if(r.rush>0){e.dead=1;e.deadT=r.time;r.score+=150;r.tp+=60;say('SMASH');return}
-        if(r.safeT>0)return;
-        e.hitDone=true;r.v=Math.min(r.v,P.vmin*1.1);r.vx=Math.min(r.vx,P.vmin*1.1);r.bumps++;r.sqv+=5;say('BUMPED');outcome(false,0.3)}},
+      const alt=e.y-r.y;if(e.side<0&&!r.on)return;                                         // one on the underside is only met by a rider on the underside
+      if(e.side>0&&!r.on&&r.vy>0&&alt>=8&&alt<60){e.dead=2;e.deadT=r.time;r.vy=-430;r.score+=250+100*trickCount();r.tp+=120;r.sqv+=5;say('STOMP');note('cleared',0.4,'crawler');return}
+      if(r.on||alt<32){if(touch(FOES.crawler)!=='safe')e.hitDone=true}},               // armoured: see THE TOUCHING RULE
     draw(g,e,time){const ink='#12202c',hot='#d7263d',X=e.x,Y=e.y;g.lineCap='round';
       if(e.dead===3){splat(g,X,Y-8,time-e.deadT,26);return}
       if(e.dead){const k=(time-e.deadT)/0.9;g.globalAlpha=1-k;g.strokeStyle=ink;g.lineWidth=2;
         if(e.dead===2){g.beginPath();g.ellipse(X,Y-4,22+10*k,5*(1-k)+1,0,0,7);g.stroke()}else for(const s of[-1,1]){g.beginPath();g.arc(X+s*14*k,Y-12+30*k*k,14,s<0?Math.PI:Math.PI*1.5,s<0?Math.PI*1.5:Math.PI*2);g.stroke()}g.globalAlpha=1;return}
-      g.translate(X,Y);g.scale(1.35,1.35);g.translate(-X,-Y);const w=Math.sin(time*14+e.x*0.05);g.strokeStyle=ink;g.lineWidth=2;
+      g.translate(X,Y);g.scale(1.35,1.35*e.side);g.translate(-X,-Y);const w=Math.sin(time*14+e.x*0.05);g.strokeStyle=ink;g.lineWidth=2;   // one on the underside hangs upside down
       for(let i=0;i<4;i++){const lx=X-12+i*8;g.beginPath();g.moveTo(lx,Y-4);g.lineTo(lx+(i%2?3:-3)*w,Y);g.stroke()}                   // legs
       g.fillStyle=hot;g.beginPath();g.arc(X,Y-5,15,Math.PI,0);g.closePath();g.fill();g.stroke();                                     // the shell
       for(const a of[-2.4,-1.57,-0.74]){g.beginPath();g.moveTo(X+Math.cos(a)*15,Y-5+Math.sin(a)*15);g.lineTo(X+Math.cos(a)*23,Y-5+Math.sin(a)*23);g.stroke()}
@@ -713,12 +713,7 @@ function createSim(seed,P,packs){
         return}
       if(dx<=-26||r.sideS<=0||e.y-r.y>=70)return;
       e.met=true;
-      const bump=()=>{r.v=Math.min(r.v,P.vmin*1.1);r.vx=Math.min(r.vx,P.vmin*1.1);r.sqv+=5;r.bumps++};
-      if(r.sword>0&&!e.shield){e.dead=2;e.deadT=r.time;r.kills++;r.fear=1;r.sqv+=7;say('CUT DOWN');note('cleared',0.3,'guard');return}
-      if(r.sword>0||!e.armed){bump();say(r.sword>0?'BLOCKED':'BUMPED');outcome(false,0.2);return}
-      if(r.safeT>0){bump();return}
-      if(r.own.shield>0){r.own.shield--;r.shT=r.time;r.safeT=1;bump();say('SHIELD');note('used',0,'SHIELD');return}
-      bump();r.hits++;fail('hit',0.3)},
+      if(touch(!e.armed?FOES.guardUnarmed:e.shield?FOES.guardShield:FOES.guard)==='kill'){e.dead=2;e.deadT=r.time;r.kills++;r.fear=1;note('cleared',0.3,'guard')}},   // see THE TOUCHING RULE
     draw(g,e,time){const ink='#12202c',steel='#9aa7b4',red='#d7263d',teal='#1b8a9e',snow='#f6f7f9',X=e.x,Y=e.y;g.lineCap='round';
       if(e.dead){const k=time-e.deadT;splat(g,X,Y-34,k,44);g.globalAlpha=Math.max(0,1-k/2.4);g.strokeStyle=ink;g.lineWidth=2;
         g.beginPath();g.moveTo(X-30,Y-3);g.lineTo(X+24,Y-7);g.stroke();g.globalAlpha=1;return}                  // the halberd left lying
@@ -737,7 +732,7 @@ function createSim(seed,P,packs){
     const d0=segs[0][1]-gs;segs[0][0]=Math.max(segs[0][0],Math.abs(d0)/(d0>0?safeC(D.v*1.25):0.0028));
     for(let i=1;i<segs.length;i++){const d=segs[i][1]-segs[i-1][1];if(d>0)segs[i][0]=Math.max(segs[i][0],d/safeC(Math.max(D.v,420)*1.25))}
     const t=prog(gx,gy,gs,segs),p=push({feat:'guardpost',tracks:[t],path:[gs,segs]});adv(p);
-    const n=D.skill>0.6&&rnd()<0.15?2:1;for(let i=0;i<n;i++)guard(t.x1-80-i*280,r.sword>0&&rnd()<0.35);return p};
+    const n=D.skill>0.6&&rnd()<0.15?2:1;for(let i=0;i<n;i++)guard(t.x1-80-i*280,false);return p};   // early game: a weapon and no shield. Shielded guards come back as a later enemy type
   // the ground before a story line: a low paper wall across calm ground. Jump it, or tear through and lose your speed.
   F.restwall=()=>{const m=D.Mn,ds=m+0.03-gs,e=Math.max(110,Math.abs(ds)/(ds>0?safeC(D.v*1.25):0.003)),lead=rr(320,400),L=lead+rr(300,380);
     const segs=[[e,m+0.03],[L,m+0.02]],t=prog(gx,gy,gs,segs),p=push({feat:'restwall',tracks:[t],path:[gs,segs],d:0.2,cls:2});adv(p);
@@ -746,8 +741,8 @@ function createSim(seed,P,packs){
     for(let i=0;i<k;i++)gnat(t.x0+(t.x1-t.x0)*(k>1?0.25+0.5*i/(k-1):0.55),t);p.feat='gnats';return p};
   F.crawler=()=>{const m=D.Mn,ds=m+0.03-gs,e=Math.max(110,Math.abs(ds)/(ds>0?safeC(D.v*1.25):0.003)),L=rr(560,720);
     const segs=[[e,m+0.03],[L,m+0.02]],t=prog(gx,gy,gs,segs),p=push({feat:'crawler',tracks:[t],path:[gs,segs],d:0.4,cls:2});adv(p);
-    const k=D.d>0.5&&rnd()<0.5?2:1;for(let i=0;i<k;i++)crawler(t.x1-60-i*170,t,-rr(70,140));
-    for(const kk of[-81,-27,27,81])p.coins.push({x:t.x0+e+L*0.45+kk,y:tY(t,t.x0+e+L*0.45+kk)+26,got:false});return p};
+    const k=D.d>0.5&&rnd()<0.5?2:1,sd=rnd()<0.3?-1:1;for(let i=0;i<k;i++)crawler(t.x1-60-i*170,t,-rr(70,140),sd);         // now and then they walk the underside; the coins mark the safe side
+    for(const kk of[-81,-27,27,81])p.coins.push({x:t.x0+e+L*0.45+kk,y:tY(t,t.x0+e+L*0.45+kk)+26*sd,got:false});return p};
   // a choice: a sign, then two branches that each suit one way of riding
   F.split=()=>{
     const pre=F.flow(),m=D.M,kinds=['heavy','air','rail'];kinds.splice((rnd()*2)|0,1);if(rnd()<0.5)kinds.reverse();
@@ -886,7 +881,7 @@ function createSim(seed,P,packs){
 
   // ---------- the rider ----------
   const INERTIA=[1,1,2.4,1],SHAPE=[[20,17],[20,17],[35,7],[19,13]];
-  const r={pace:1,paceT:-9,x:40,y:0,bx:40,by:0,vx:0,vy:0,v:260,on:true,pi:0,ti:0,side:1,sideS:1,ang:0,L:0,rot:0,air:0,cool:0,comp:0,state:0,
+  const r={pace:1,paceT:-9,lossT:-9,lossAmt:0,x:40,y:0,bx:40,by:0,vx:0,vy:0,v:260,on:true,pi:0,ti:0,side:1,sideS:1,ang:0,L:0,rot:0,air:0,cool:0,comp:0,state:0,
     a:20,b:17,av:0,bv:0,sq:0,sqv:0,hitT:0,safeT:0,msg:'',msgT:0,score:0,tp:0,coins:0,speed:260,hits:0,falls:0,forks:0,yoJ:0,yoT:0,yj:null,yos:0,yoPts:0,airs:0,arcs:[],time:0,
     tick:0,actT:-9,spun:false,chains:{},jbuf:0,rolls:0,roll:null,rollA:0,lobe:0,lobeP:0,scale:1,ult:null,ultLock:0,ultBad:0,ultCd:0,ultCdMax:1,ults:0,assist:false,tw:null,hang:false,recent:[],hole:null,wasHeavy:false,
     onRail:false,railIn:-1,balNext:0,rush:0,rushes:0,combo:null,comboN:0,loot:null,loots:0,cs:0,lv:[0,1,1,1],own:{},sword:0,shT:-9,bossWins:0,kills:0,bumps:0,fear:0,used:[0,0,0,0],ups:0,rushT:4,rushCd:0,rushCdMax:1,carry:1,bal:0,balT:0,balPh:0,railPts:0,railCool:0,railSlip:false,boostT:0,jmp:false,cutP:0,lch:{},lsh:{},holdT:0,form:0,fv:0,pop:null,popN:0,jn:0,shOf:{},charge:0,pkGot:0,pkAll:0,gr:null,gRoll:null,grinds:0,lastUlt:null};
@@ -905,7 +900,38 @@ function createSim(seed,P,packs){
   F.flow();F.flow();for(const q of pieces){q.ph='pause';q.pk='';q.int=0}r.y=r.by=tY(pieces[0].tracks[0],r.x);ensure(r.x+P.look);
 
   function say(m){r.msg=m;r.msgT=1.9}
-  function fail(m,d,w){r.hitT=0.45;r.safeT=1.6;say(m);outcome(false,d||0.3,w);r.paceWas=r.pace;r.pace=m==='fell'?1:1+(r.pace-1)*(m==='crash'?0.7:0.5);r.paceT=-9}
+  // WHAT A MISTAKE COSTS (build 46). Every mistake spends momentum, on one ladder: a rough landing 15% of what has been built above 1,
+  // a bump 25%, a crash landing 40%, a hit 50%, a fall all of it. The loss is remembered for a moment so the screen can show it.
+  const COST={graze:0.1,rough:0.15,bump:0.25,crash:0.4,duel:0.4,hit:0.5,fell:1};
+  function lose(kind){const f=COST[kind]==null?0.5:COST[kind],was=r.pace;r.pace=1+(r.pace-1)*(1-f);r.paceT=-9;if(was-r.pace>=0.005){r.lossAmt=(r.time-r.lossT<1.2?r.lossAmt:0)+was-r.pace;r.lossT=r.time}}
+  function fail(m,d,w){r.hitT=0.45;r.safeT=1.6;say(m);outcome(false,d||0.3,w);r.paceWas=r.pace;lose(m)}
+  // SHIELD AND SWORD (build 47). A shield is insurance: it takes one hit of any kind and the rider keeps all speed and momentum.
+  // A sword is aggression: an enemy cut down costs no speed and adds a notch of momentum. Neither helps with a bad landing.
+  function notch(){r.pace+=0.03/r.pace;r.paceT=r.time}
+  // THE TOUCHING RULE (build 55): one place for what happens when the rider touches anyone on the Line. Every enemy is two facts:
+  //   attack   does it carry a weapon?            defence   'none', 'shield' or 'armour'
+  // and the rider is two facts: a sword and a shield. To add an enemy, add a line to FOES and call touch(FOES.name) where it is met.
+  //   armour:           a shield takes the blow and is spent (nothing else lost). Otherwise a hit, and a sword breaks on it.
+  //   shield vs sword:  blocked: a bump.
+  //   no attack:        a bump.
+  //   attack, no defence (the guard table): nothing: a hit. Sword only: it dies, you are hurt (a crawl, 40% of momentum).
+  //                     Shield only: shield spent, a crawl, 10%. Sword and shield: it dies, shield spent, half speed, no momentum lost.
+  // Nothing happens during the safe second after a hit or a shield. Jumping over, or riding the other side, never touches at all.
+  // touch() does everything to the rider and answers 'safe', 'pass', 'hurt', 'block' or 'kill'; the enemy itself decides how it dies.
+  const FOES={crawler:{attack:true,defence:'armour'},guard:{attack:true,defence:'none'},guardShield:{attack:true,defence:'shield'},guardUnarmed:{attack:false,defence:'none'}};
+  function touch(foe){
+    if(r.safeT>0)return'safe';
+    const sw=r.sword>0,sh=r.own.shield>0,crawl=()=>{r.v=Math.min(r.v,P.vmin*1.1);r.vx=Math.min(r.vx,P.vmin*1.1)},bump=()=>{crawl();r.sqv+=5;r.bumps++},spend=()=>{r.own.shield--;r.shT=r.time;r.safeT=1;note('used',0,'SHIELD')};
+    if(foe.defence==='armour'){
+      if(sh){spend();r.sqv+=4;say('SHIELD');return'pass'}
+      if(sw){r.sword=0;r.own.sword=0}
+      crawl();r.hits++;r.sqv+=6;fail('hit',0.3);if(sw)say('THE SWORD BREAKS');return'hurt'}
+    if(foe.defence==='shield'&&sw){bump();lose('bump');say('BLOCKED');outcome(false,0.2);return'block'}
+    if(!foe.attack){bump();lose('bump');say('BUMPED');outcome(false,0.2);return'block'}
+    if(sw&&sh){r.sqv+=7;spend();r.v*=0.5;r.vx*=0.5;say('CUT DOWN');return'kill'}
+    if(sw){r.sqv+=7;bump();r.bumps--;r.hitT=0.45;r.safeT=1;lose('duel');say('CUT DOWN');return'kill'}
+    if(sh){spend();bump();r.bumps--;lose('graze');say('SHIELD');return'pass'}
+    bump();r.hits++;fail('hit',0.3);return'hurt'}
   function pieceAt(x){let i=r.pi;while(i+1<pieces.length&&pieces[i+1].x0<=x)i++;return pieces[i]}
   function groundTrack(x){const p=pieceAt(x);let best=p.tracks[p.main],by=-1e9;
     if(p.fork){let b=null;for(const t of p.tracks){if(t.dead||x<t.x0||x>=t.x1)continue;const y=tY(t,x);if(y>=r.y-R-2&&(!b||y<tY(b,x)))b=t}if(b)return b}   // at a fork, the ground is the road under the rider
@@ -1011,8 +1037,8 @@ function createSim(seed,P,packs){
   sell({key:'yo',name:'YO-YO',price:120,need:4000,say:'yo-yo crates appear'});
   // THE SHIELD takes the next hit for you and breaks. It works by itself, so there is never a decision to save it for later. Two at most,
   // and the second costs much more. THE SWORD reaches a boss's weak point from lower down and counts double; it lasts three strikes.
-  sell({key:'shield',name:'SHIELD',cap:2,price:n=>n?900:300,say:'takes one hit for you'});
-  sell({key:'sword',name:'SWORD',cap:1,price:()=>500,need:2500,say:'bosses fall in fewer, lower jumps',got:()=>{r.sword=3}});
+  sell({key:'shield',name:'SHIELD',cap:2,price:n=>n?900:300,say:'takes one hit for you, and is spent'});
+  sell({key:'sword',name:'SWORD',cap:1,price:()=>500,need:2500,say:'cuts guards down, at a cost; bosses fall faster',got:()=>{r.sword=3}});
   function shielded(o){if(!(r.own.shield>0))return false;r.own.shield--;o.hit=o.done=true;r.safeT=1;r.shT=r.time;r.sqv+=4;say('SHIELD');note('used',0,'SHIELD');return true}
   function upgrade(i){
     if(r.lv[i]>=MAXLV){say(PNAME[i]+' is at its top level');return}
@@ -1092,13 +1118,13 @@ function createSim(seed,P,packs){
     r.state=heavy?3:0;
     const f1=tS(t,r.x),q=Math.sqrt(1+f1*f1),cos=1/q,sin=f1/q,k=tC(t,r.x)/(q*q*q),geff=gAt(r.x)*(heavy?P.heavy:1);
     charge(heavy,dt);
-    let acc=geff*sin-drag(r.v);if(r.v<P.vmin)acc+=900;if(D.textHold&&p.ph==='pause'&&r.v>420)acc-=0.9*(r.v-420);       // a rest stop: the ground grows soft and the rider eases downif(r.rush>0&&r.v<820*r.pace)acc+=420;
-    r.v=Math.max(60,r.v+acc*dt);r.x+=r.v*cos*dt;r.speed=r.v;
+    let acc=ease(r.v,geff*sin-drag(r.v));const resting=D.textHold&&p.ph==='pause';if(resting&&r.v>420)acc-=0.9*(r.v-420);       // a rest stop: the ground grows soft and the rider eases down
+    if(r.rush>0&&!resting&&r.v<820*r.pace)acc+=420;                                   // build 54: RUSH pushes for as long as it lasts. This line had been swallowed by the comment above since at least build 38
+    r.v=Math.max(40,r.v+acc*dt);r.x+=r.v*cos*dt;r.speed=r.v;
     r.ang+=lev(Math.atan(f1)-r.ang)*Math.min(1,dt*18);
     for(const o of t.obs)if(!D.away&&!o.hit&&!o.off&&Math.abs(o.x-r.x)<14&&(r.sideS>0?1:-1)===o.side){
       if(o.kind&&r.sword>0){o.hit=o.done=true;o.cut=r.time;r.score+=60;r.tp+=40;r.sqv+=3;say('CUT')}       // a sword goes through walls
-      else if(r.rush>0){o.hit=o.done=true;o.cut=o.kind?r.time:0;r.score+=20;r.sqv+=3}                      // rushing: spikes and walls just break
-      else if(o.soft){o.hit=true;o.torn=r.time;r.v=Math.min(r.v,P.vmin*1.1);r.sqv+=4;r.bumps++;say('TORN')}
+      else if(o.soft){o.hit=true;o.torn=r.time;r.v=Math.min(r.v,P.vmin*1.1);r.sqv+=4;r.bumps++;lose('bump');say('TORN')}
       else if(r.safeT<=0&&!shielded(o)){o.hit=true;o.torn=r.time;r.v*=o.kind?0:0.45;r.v=Math.max(r.v,o.kind?P.vmin*1.1:0);r.hits++;r.sqv+=6;fail('hit',o.d)}}
     if(rail){
       if(!r.onRail){r.onRail=true;r.jn=0;r.bal=0;r.balT=0;r.railPts=0;r.balPh=Math.random()*6;r.railCool=0.5;r.railSlip=false}
@@ -1117,7 +1143,7 @@ function createSim(seed,P,packs){
     }else if(r.onRail){r.onRail=false;r.bal=0;if(r.gr)grind();r.gRoll=null;r.rollA=0;if(r.railPts>5){const pts=Math.round(r.railPts);r.score+=pts;r.tp+=pts;say('rail  +'+pts);if(!r.railSlip)outcome(true,0.4,0.6)}}
     if(r.jbuf>0&&!rail&&r.side>0&&!p.grip){r.jbuf=0;launch(t,P.pop*(0.55+0.45*r.comp)*(r.cutP>0&&!p.gap?0.6:1));r.jmp=!p.gap;r.cutP=0}
     else if(r.x>=t.x1){
-      if(t.lip||p.gap){r.side=1;launch(t,0)}
+      if(t.lip||p.gap){r.side=1;launch(t,0);r.x=Math.max(r.x,t.x1+1)}            // off the end means past the end: at a crawl the rider used to drop straight back onto a steep lip and never leave it
       else{r.pi++;const np=pieces[r.pi];r.ti=np.enter!=null?np.enter:np.tracks.length>1?(r.side>0?0:1):0;if(np.curve){r.cs=Math.max(0,r.x-np.x0);return rideCurve(np,{emits:[],heavy:inp.heavy},0)}}
     }else if(!rail){if(r.side>0){if(r.v*r.v*k-geff*cos>0)launch(t,0)}else if(heavy&&p.tracks.some(o=>o!==t&&!o.dead&&!(o.live0&&r.x<o.live0)&&r.x>=o.x0&&r.x<o.x1&&tY(o,r.x)>r.y+90))launch(t,0)}   // only where the line below is far enough down to be landed on
     r.sideS+=(r.side-r.sideS)*Math.min(1,dt*22);
@@ -1130,9 +1156,10 @@ function createSim(seed,P,packs){
     let grade=u||!r.spun?0:d<0.55?0:d<1.1?1:2;if((r.assist||r.hang)&&grade>1)grade=1;   // a traced shape, or one still being traced, can land rough but never wipes out
     if(!u&&r.roll&&grade<1)grade=1;                                                // landing halfway through a roll is sketchy
     const tl=tally();
-    attach(r.pi,ti,1,vt,grade===0?1:grade===1?0.8:0.4);r.sqv+=Math.min(8,-vn*0.012);r.rolls=0;
+    const vxWas=r.vx;attach(r.pi,ti,1,vt,grade===0?1:grade===1?0.8:0.4);r.sqv+=Math.min(8,-vn*0.012);r.rolls=0;
+    const slam=!u&&grade===0&&f1<-0.1&&vxWas>220&&r.v<0.7*vxWas;               // build 50: landing into a rising slope that eats 30% or more of the forward speed costs momentum like a rough landing
     if(r.hole){if(r.pi>r.hole.i&&r.hole.d>=0.1&&r.hole.acted)outcome(true,r.hole.d);r.hole=null}
-    if(grade===2)fail('crash',0.3,0.3);
+    if(grade===2)fail('crash',0.3,0.3);else if(grade===1){lose('rough');say('rough')}else if(slam){r.slams=(r.slams||0)+1;lose('rough');say('hard landing')}
     else if(tl.air>0.3||u)pay(tl,grade,u);
     if(yoWas)yoLand(u);
     if(u)finishUlt();
@@ -1141,14 +1168,14 @@ function createSim(seed,P,packs){
   const tally=()=>({spins:Math.round(Math.abs(r.rot)/Math.PI)/2,tricks:Object.keys(r.chains).map(k=>shapeOf(r.chains[k])).filter(Boolean),left:Object.keys(r.lch).map(k=>shapeOf(r.lch[k])).filter(Boolean),rolls:r.rolls,air:r.air});
   function pay(tl,grade,u){
     const spins=tl.spins,tricks=tl.tricks,rolls=tl.rolls;
-    let pts=spins*100+tl.air*30+rolls*80,boost=spins*50+rolls*30;
+    let pts=spins*100+tl.air*30+rolls*80,boost=spins*30+rolls*20;
     const both=tricks.map(c=>[c,c]).concat(tl.left.map(c=>[c,'L'+c])),two=Math.min(tricks.length,tl.left.length);      // each hand's shapes are remembered apart, so using both is never 'a repeat'
-    for(const[c,key]of both){const seen=r.recent.filter(x=>x===key).length;pts+=60*c.length*c.length*DEC[seen];boost+=40*c.length;r.recent.push(key);if(r.recent.length>6)r.recent.shift()}   // the same shape again and again is worth less, quickly
+    for(const[c,key]of both){const seen=r.recent.filter(x=>x===key).length;pts+=60*c.length*c.length*DEC[seen];boost+=25*c.length*DEC[seen];r.recent.push(key);if(r.recent.length>6)r.recent.shift()}   // the same shape again and again is worth less, quickly
     if(two&&!grade){pts+=150*two;say('2 HANDS  +'+150*two)}
     pts=Math.round(pts*(grade?0.5:1));r.score+=pts;if(!u)r.tp+=pts;r.airs++;
     if(u)r.lastUlt={lvl:u.lvl,Lv:u.Lv,pts,est:u.est,ceil:u.ceil,T:u.T,shapes:tricks.length,spins,yo:0};
     r.lastLand={t:r.time,pts,shapes:tricks.concat(tl.left),air:tl.air,grade,tricked:spins>0||rolls>0||tricks.length+tl.left.length>0};
-    if(!grade&&boost>0){r.v=Math.max(r.v,Math.min(r.v+Math.min(220,boost)*r.pace,850*r.pace));r.boostT=0.5}   // landed tricks pay back as speed at once
+    if(!grade&&boost>=1){r.v=Math.max(r.v,Math.min(r.v+Math.min(140,boost)*r.pace,850*r.pace));if(boost>=20)r.boostT=0.5}   // landed tricks pay back as speed at once. Build 45: a smaller payback, and a repeated shape pays less speed just as it pays fewer points
     if(!grade&&pts>0){r.pace+=Math.min(0.05,pts/(u?72000:36000))/r.pace;r.paceT=r.time}                                     // ...and as momentum, which stays
     const items=tricks.concat(tl.left).map(c=>({k:'shape',code:c,v:60*c.length*c.length}));if(spins)items.push({k:'spin',n:spins,v:spins*100});if(rolls)items.push({k:'roll',n:rolls,v:rolls*80});
     if(items.length){items.sort((a,b)=>b.v-a.v);r.combo={t:r.time,grade,pts,ult:u?u.lvl:0,items:items.slice(0,3)};r.comboN++;       // flashed for a second after landing: the best three things, nothing more
@@ -1214,7 +1241,7 @@ function createSim(seed,P,packs){
     if((!r.hole||r.hole.i<p.i)&&p.gap&&r.x>p.x1){r.hole={d:p.d,i:p.i,acted:r.time-r.actT<1.2};r.carry=1;
       const far=(r.lastOnPi||0)<p.i;
       if(!u&&(p.cls<=1||far||r.hole.acted||D.idle))for(const g2 of(p.cls<=1||D.idle||far?[1,0.93,0.86,0.8,0.7,0.6,0.5]:[1,0.93,0.86,0.8])){if(predict(r.vx,r.vy,g2).ok){r.carry=g2;if(g2<0.75){say('close');note('close',p.d)}break}
-        if(g2===0.5&&(p.cls<=1||far||D.idle)){r.carry=0.55;if(p.cls===0||D.idle)r.vx=Math.max(r.vx,P.vmin*1.6);const ld=pieces[p.i+1];let vyN=-140;          // just enough lift to reach the far ledge
+        if(g2===0.5&&(p.cls<=1||far||D.idle)){r.carry=0.55;r.vx=Math.max(r.vx,p.cls===0||D.idle?288:200);const ld=pieces[p.i+1];let vyN=-140;          // just enough lift to reach the far ledge
           if(ld&&ld.feat==='land'){const xl=ld.x0+40,yl=tY(ld.tracks[0],xl),tt=Math.max(0.15,(xl-r.x)/Math.max(200,r.vx)),gg=gAt(r.x)*0.55;vyN=(yl-30-r.y-0.5*gg*tt*tt)/tt}
           r.vy=Math.min(r.vy,vyN);say('close')}}}   // an easy gap met on the way down (a hop just before the lip): a breath of lift   // the easiest gaps are a promise: a crawl still gets carried over   // coming up a little short after doing the right thing: the air holds you a touch longer. The ground never moves.
     // the short pause after leaving the ground stops a jump re-landing on its own lip; a ball already falling may always land, or at
@@ -1232,13 +1259,13 @@ function createSim(seed,P,packs){
       if(h){if(r.ult)pay(tally(),0,r.ult);const th=c.TH[h.j],sd=(r.x-h.qx)*Math.sin(th)-(r.y-h.qy)*Math.cos(th)>=0?1:-1,vt=r.vx*Math.cos(th)+r.vy*Math.sin(th);
         r.assist=false;r.tw=null;r.on=true;r.ti=0;r.cs=(h.j+h.u)*DS;r.side=r.sideS=sd;r.v=Math.max(vt,220);r.L=0;r.roll=null;r.rollA=0;r.rolls=0;r.chains={};r.shOf={};r.jn=0;r.hole=null;
         if(r.ult)finishUlt();rideCurve(p,{emits:[],heavy:false},0);return}}
-    if(!r.on&&!D.away&&(r.safeT<=0||r.rush>0)&&!u)for(const t of p.tracks)for(const o of t.obs){
+    if(!r.on&&!D.away&&r.safeT<=0&&!u)for(const t of p.tracks)for(const o of t.obs){
       if(o.hit||o.off||Math.abs(o.x-r.x)>=14||r.x<t.x0||r.x>=t.x1)continue;const alt=(tY(t,o.x)-r.y)*o.side;
-      if(alt>0&&alt<o.h+R-8){if(o.kind&&r.sword>0){o.hit=o.done=true;o.cut=r.time;r.score+=60;r.tp+=40;say('CUT')}else if(r.rush>0){o.hit=o.done=true;o.cut=o.kind?r.time:0;r.score+=20}else if(o.soft){o.hit=true;o.torn=r.time;r.vx=Math.min(r.vx,P.vmin*1.1);r.bumps++;say('TORN')}else if(!shielded(o)){o.hit=true;o.torn=r.time;r.vx*=o.kind?0.2:0.45;r.hits++;r.sqv+=6;fail('hit',o.d)}}}
+      if(alt>0&&alt<o.h+R-8){if(o.kind&&r.sword>0){o.hit=o.done=true;o.cut=r.time;r.score+=60;r.tp+=40;say('CUT')}else if(o.soft){o.hit=true;o.torn=r.time;r.vx=Math.min(r.vx,P.vmin*1.1);r.bumps++;lose('bump');say('TORN')}else if(!shielded(o)){o.hit=true;o.torn=r.time;r.vx*=o.kind?0.2:0.45;r.hits++;r.sqv+=6;fail('hit',o.d)}}}
     if(!r.on&&r.y-groundY(r.x)>480){
       r.falls++;note('fell');const was=pieces[r.pi];if(r.x>=was.x1-1&&r.pi+1<pieces.length)r.pi++;
       while(pieces[r.pi].curve&&r.pi+1<pieces.length)r.pi++;
-      const np=pieces[r.pi],t=np.tracks[np.main];attach(r.pi,np.main,1,P.vmin*1.5,1);r.x=cl(r.x,t.x0+8,t.x1-1);r.y=tY(t,r.x);
+      const np=pieces[r.pi],t=np.tracks[np.main];attach(r.pi,np.main,1,270,1);r.x=cl(r.x,t.x0+8,t.x1-1);r.y=tY(t,r.x);
       r.ult=null;r.lobe=0;r.scale=1;r.rolls=0;fail('fell',r.hole?r.hole.d:was.d);r.hole=null;
     }
     r.bx=r.x;r.by=r.y;r.railIn=-1;
@@ -1314,7 +1341,7 @@ function createSim(seed,P,packs){
       if(lo.t>=lo.T)r.loot=null}
     const p=pieces[r.pi];
     for(let ti=0;ti<p.tracks.length;ti++){const t=p.tracks[ti];for(const o of t.obs){if(o.done||r.x<o.x+18)continue;o.done=true;
-      if(o.hit||o.off||r.safeT>0||r.ult||r.rush>0||!(r.on?ti===r.ti:Math.abs(r.y-tY(t,o.x))<220))continue;
+      if(o.hit||o.off||r.safeT>0||r.ult||!(r.on?ti===r.ti:Math.abs(r.y-tY(t,o.x))<220))continue;
       if(r.time-r.actT<1.2){outcome(true,o.d);r.score+=15}else if(r.on)outcome(true,o.d,0.3)}}          // credit for dodging only if you did something about it
     // BODY MOVES. In the air the ball takes the shape of the stroke the right thumb is holding: up is the long flat blade that floats,
     // down stands it up tall and narrow, and left and right spin it. Nothing is a timed animation: the shape is a spring chasing wherever the thumb is now, so it can be
@@ -1335,15 +1362,21 @@ function createSim(seed,P,packs){
 }
 //SIM-END
 
-const C={snow:'#e7edf1',ink:'#12222e',mute:'#6f818d',hot:'#d7263d',dot:'#c9d4db',paper:'#f6f9fb',back:'#b9dbe4',heavy:'#3b3f9e',air:'#1b8a9e',rail:'#b7791f',coin:'#f2c230'};
+const C={snow:'#e7edf1',ink:'#12222e',mute:'#6f818d',hot:'#d7263d',dot:'#c9d4db',paper:'#f6f9fb',back:'#b9dbe4',heavy:'#3b3f9e',air:'#1b8a9e',rail:'#b7791f',coin:'#f2c230',boost:'#c58f00',wall:'#f6cfd4',ult:'#7b3fd0'};   // FLOW and MEGA are violet      // red (hot) is kept for enemies and hazards
 const FONT='ui-monospace,Menlo,Consolas,monospace',TAU=Math.PI*2;
-const DEF={g:1400,heavy:1.9,float:0.45,pop:620,hold:1,spin:7,rail:1,challenge:1,cycle:1,vmin:180,look:1700};
+const DEF={g:1400,heavy:1.9,float:0.45,pop:620,hold:1,spin:7,rail:1,challenge:1,cycle:1,vmin:50,look:1700};   // vmin: the crawl. Build 48: 50 (was 180). Below it a push keeps the rider moving, uphill too
 const P=Object.assign({},DEF);
 let seed=(Date.now()%90000)+7,sim=createSim(seed,P,SHAPE_PACKS);
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 let dpr=1,viewW=1300,viewWo=1300,camX=0,camY=0,camYo=sim.r.y-300,camW=0,pox=300,poy=0,pvw=1300,startIdx=0,showCard=true,showDir=false;
 function resize(){dpr=Math.min(3,window.devicePixelRatio||1);cv.width=Math.round(innerWidth*dpr);cv.height=Math.round(innerHeight*dpr)}
 addEventListener('resize',resize);resize();
+// THE PAGE MUST NEVER SIT SCROLLED (build 49). On a phone the browser can slide the page under its toolbar; then every button is drawn
+// in one place and answers touches in another, lower down. The page is pinned in CSS, and any slide that still happens is undone here.
+function pin(){if(window.scrollY||window.scrollX||document.documentElement.scrollTop||document.body.scrollTop){window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0}}
+addEventListener('scroll',pin,{passive:true});addEventListener('orientationchange',()=>{setTimeout(pin,60);setTimeout(()=>{pin();resize()},400)});
+if(window.visualViewport){visualViewport.addEventListener('resize',()=>{pin();resize()});visualViewport.addEventListener('scroll',pin)}
+function viewInfo(){const v=window.visualViewport;return'view '+innerWidth+'x'+innerHeight+(v?', visible '+Math.round(v.width)+'x'+Math.round(v.height)+' at '+Math.round(v.offsetLeft)+','+Math.round(v.offsetTop)+' scale '+(+v.scale.toFixed(2)):'')+', scrolled '+Math.round(window.scrollX)+','+Math.round(window.scrollY)+(navigator.standalone?', home screen app':'')}
 function reset(){seed=(seed*31+11)%100000;sim=createSim(seed,P,SHAPE_PACKS);startIdx=0;camYo=sim.r.y-300;camW=0;pox=300;poy=0;echo.length=0;airChain='';fx.length=0;wfx.length=0;glyphs.length=0;seenPop=0;seenCombo=0;upsWas=0;if(noteUp||noteHold){noteHold=true;sim.hold(true)}}
 
 // ---- input: every touch is either a hold or a stroke, read from the direction of motion ----
@@ -1413,7 +1446,8 @@ function drawNPC(g,who,x,y,k,ph){
   const ink='#12202c',snow='#f6f7f9',gold='#f2c230',red='#d7263d',ci=(cx,cy,rr,f)=>{g.beginPath();g.arc(x+cx*k,y+cy*k,rr*k,0,7);if(f){g.fillStyle=f;g.fill()}g.stroke()},li=(a,b,c,d)=>{g.beginPath();g.moveTo(x+a*k,y+b*k);g.lineTo(x+c*k,y+d*k);g.stroke()};
   g.strokeStyle=ink;g.lineWidth=2*k;g.lineCap='round';
   ci(0,-7,7,snow);li(-7*Math.cos(ph),-7-7*Math.sin(ph),7*Math.cos(ph),-7+7*Math.sin(ph));        // the wheel
-  ci(0,-25,11,who==='herald'?red:snow);ci(2,-42,7,snow);                                       // body and head
+  ci(0,-25,11,who==='herald'?'#2f6db5':snow);                                  // red is for enemies: the herald wears blue
+  ci(2,-42,7,snow);                                       // body and head
   if(who==='granny'){ci(-5,-48,3.2,snow);g.lineWidth=1.4*k;ci(0,-42,2.2);ci(5.5,-42,2.2);li(-9,-30,9,-22);g.lineWidth=2*k;        // a bun, spectacles, a shawl
     li(8,-30,26,-54);for(const[t,d]of[[0.45,9],[0.72,12],[1,8]]){const px=8+18*t,py=-30-24*t;g.lineWidth=1.2*k;li(px,py,px,py+d);ci(px,py+d+3,3,gold);g.lineWidth=2*k}}   // her pole of wares
   else if(who==='herald'){li(9,-42,22,-48);ci(24,-49,3.5,gold);li(-4,-50,8,-50)}                // a horn and a flat cap
@@ -1578,7 +1612,7 @@ document.getElementById('b_bench').onclick=function(){
     box.textContent='testing '+k+' of '+names.length+'...\n'+out.join('\n');setTimeout(one,10)})()};
 document.getElementById('bench').onclick=function(){this.hidden=true};
 document.getElementById('b_copy').onclick=function(){
-  const d=sim.D,txt='challenge '+P.challenge+', gravity '+P.g+', heavy '+P.heavy+', spring '+P.pop+', hold '+P.hold+', spin '+P.spin+', float '+P.float+', rail '+P.rail+
+  const d=sim.D,ch=settingsChanged(),txt='build '+BUILD+', '+viewInfo()+', '+(ch.length?'changed from defaults: '+ch.join(', '):'all settings at defaults')+' | challenge '+P.challenge+', cycle '+P.cycle+', gravity '+P.g+', heavy '+P.heavy+', spring '+P.pop+', hold '+P.hold+', spin '+P.spin+', float '+P.float+', rail '+P.rail+
     ' | belt '+BELTS[beltOf(SAVE.life)][0]+', lifetime points '+Math.round(SAVE.life)+', minutes played '+SAVE.mins.toFixed(1)+', best per minute '+Math.round(SAVE.best)+', sound '+JSON.stringify(MOD)+
     ' | skill '+d.skill.toFixed(2)+', coins '+sim.r.coins+', style '+sim.r.score+', falls '+sim.r.falls+', hits '+sim.r.hits+', ultras '+sim.r.ults+', rushes '+sim.r.rushes+', loot '+sim.r.loots+', yo-yos '+sim.r.yos+' ('+sim.r.yoPts+' points), forks '+sim.r.forks+', boosts '+sim.r.pkGot+'/'+sim.r.pkAll+', grind tricks '+sim.r.grinds+', levels '+sim.r.lv.slice(1).join('/')+', time '+Math.round(sim.r.time)+'s';
   const done=m=>{this.textContent=m;setTimeout(()=>this.textContent='Copy settings',1400)};
@@ -1668,7 +1702,7 @@ const _=null,MUSIC={bpm:150,key:4,scale:[0,3,5,7,10],bars:[
   {root:3, chord:[3,7,10],  lead:[15,_,15,14,15,_,19,_,22,_,19,_,15,_,14,_]},
   {root:10,chord:[10,14,17],lead:[17,_,17,14,17,_,14,_,10,_,14,_,17,_,14,12]},
   {root:7, chord:[7,11,14], lead:[11,_,11,_,14,_,14,_,18,_,18,_,23,_,_,_]}]};
-const MOD={on:true,musicOn:true,music:0.5,sfx:0.7,tempo:1,bright:0.8,soft:0,echo:0.25,lift:0.3};
+const MOD={on:true,musicOn:true,music:0.5,sfx:0.7,tempo:1,bright:0.8,soft:0,echo:0.25,lift:0.3},MOD0=Object.assign({},MOD);
 const AU={ctx:null,out:null,lp:null,dl:null,mg:null,sg:null,nb:null,next:0,step:0,dens:0,made:0};
 function auStart(){
   if(AU.ctx){if(AU.ctx.state==='suspended')AU.ctx.resume();return}
@@ -1743,7 +1777,22 @@ const ED={pitch:{get:q=>(q.deg+4)/16,set:(q,v)=>{q.deg=Math.round(v*16-4)}},leng
   bend:{get:q=>(q.slide+24)/48,set:(q,v)=>{q.slide=Math.round(v*48-24)}},attack:{get:q=>Math.log(q.attack/0.002)/Math.log(100),set:(q,v)=>{q.attack=+(0.002*Math.pow(100,v)).toFixed(4)}},
   loud:{get:q=>q.vol,set:(q,v)=>{q.vol=+v.toFixed(2)}},wave:{get:q=>(WAVES.indexOf(q.wave)+0.5)/4,set:(q,v)=>{q.wave=WAVES[Math.min(3,v*4|0)]}}};
 var lastSound='coin';let edSound='coin',edPair=0,edPlayT=0;const SOUNDS0=JSON.parse(JSON.stringify(SOUNDS));
+// SETTINGS. Tune and music sliders are never saved: every page load starts at the defaults. The only setting kept on the device is
+// sound edits from the Sounds editor, and a new build clears those too, so every build starts clean. Progress (belt, lifetime
+// points, best per minute) is not a setting and is always kept. "Reset to defaults" in Tune puts every setting back mid-game.
+const BUILD=55;try{if(localStorage.getItem('shapeRider.build')!==String(BUILD)){localStorage.removeItem('shapeRider.sounds');localStorage.setItem('shapeRider.build',String(BUILD))}}catch(e){}
 try{const q=JSON.parse(localStorage.getItem('shapeRider.sounds'));if(q)for(const k in q)if(SOUNDS[k])Object.assign(SOUNDS[k],q[k])}catch(e){}
+function soundsEdited(){let n=0;for(const k in SOUNDS0)if(JSON.stringify(SOUNDS[k])!==JSON.stringify(SOUNDS0[k]))n++;return n}
+function settingsChanged(){const out=[];for(const k of['challenge','cycle','g','heavy','float','pop','hold','spin','rail'])if(P[k]!==DEF[k])out.push(k);
+  for(const k in MOD0)if(MOD[k]!==MOD0[k])out.push('sound.'+k);if(!showCard)out.push('trick card');if(showDir)out.push('director readout');if(!tutorial)out.push('story');
+  if((document.body.dataset.lay||'A')!=='A')out.push('buttons '+document.body.dataset.lay);const n=soundsEdited();if(n)out.push(n+' sounds edited');return out}
+function resetDefaults(){
+  for(const k of['challenge','cycle','g','heavy','float','pop','hold','spin','rail']){P[k]=DEF[k];document.getElementById('s_'+k).value=DEF[k];document.getElementById('o_'+k).textContent=DEF[k]}
+  Object.assign(MOD,MOD0);for(const k of['music','sfx','tempo','bright','soft','echo']){document.getElementById('s_m_'+k).value=MOD[k];document.getElementById('o_m_'+k).textContent=MOD[k]}
+  for(const k in SOUNDS0)Object.assign(SOUNDS[k],JSON.parse(JSON.stringify(SOUNDS0[k])));try{localStorage.removeItem('shapeRider.sounds')}catch(_){}
+  for(const[id,on]of[['c_card',true],['c_dir',false],['c_tut',true],['c_snd',true],['c_mus',true]]){const c=document.getElementById(id);if(c.checked!==on){c.checked=on;c.dispatchEvent(new Event('change'))}}
+  setLay('A');const b=document.getElementById('b_defaults');b.textContent='Defaults restored';setTimeout(()=>b.textContent='Reset to defaults',1400)}
+document.getElementById('b_defaults').onclick=resetDefaults;
 function panelOpen(kind){if(PT)return;auStart();
   if(noteUp){if(noteUp.kind==='shop'){shopQueued=false;shopT=performance.now()}else if(noteUp.kind==='tip'||noteUp.kind==='open'||noteUp.kind==='story')notes.unshift(noteUp)}
   noteUp={kind,btn:null};noteHold=true;sim.hold(true);tipEl.hidden=false;tipEl.style.bottom='12px';if(kind==='sound'){edSound=SOUNDS[lastSound]?lastSound:'coin';edDraw()}else menuDraw()}
@@ -1774,10 +1823,10 @@ addEventListener('load',()=>{const mb=document.getElementById('b_menu');mb.addEv
 function drawWall(o,y){const r=sim.r,top=y-o.h,ink=C.ink;ctx.lineCap='round';ctx.strokeStyle=ink;
   const k=o.cut?Math.min(1,(r.time-o.cut)/0.7):0,fade=o.cut?1-k:1;
   if(o.kind==='paper'){ctx.lineWidth=2;
-    if(o.cut||o.torn){ctx.globalAlpha=o.cut?fade:0.5;for(const s of[-1,1]){ctx.save();ctx.translate(o.x+s*(4+30*k),y+60*k*k);ctx.rotate(s*(0.35+1.2*k));ctx.fillStyle='#f3eedf';ctx.beginPath();ctx.rect(s<0?-12:0,-o.h,12,o.h);ctx.fill();ctx.stroke();ctx.restore()}ctx.globalAlpha=1;return}
-    ctx.fillStyle='#f3eedf';ctx.beginPath();ctx.rect(o.x-12,top,24,o.h);ctx.fill();ctx.stroke();ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(o.x-3,top+4);ctx.lineTo(o.x+2,y-4);ctx.stroke();return}
-  ctx.lineWidth=3;ctx.globalAlpha=fade;for(const s of[-14,14]){ctx.beginPath();ctx.moveTo(o.x+s,y);ctx.lineTo(o.x+s,top);ctx.stroke();ctx.fillStyle=C.coin;ctx.beginPath();ctx.arc(o.x+s,top,4,0,7);ctx.fill();ctx.stroke()}
-  ctx.lineWidth=1.5;for(let i=0;i<4;i++){const yy=top+10+i*(o.h-18)/3;ctx.beginPath();ctx.moveTo(o.x-14,yy);if(o.cut||o.torn)ctx.quadraticCurveTo(o.x-8,yy+22+40*k,o.x-2,yy+30+50*k);else ctx.lineTo(o.x+14,yy);ctx.stroke();
+    if(o.cut||o.torn){ctx.globalAlpha=o.cut?fade:0.5;for(const s of[-1,1]){ctx.save();ctx.translate(o.x+s*(4+30*k),y+60*k*k);ctx.rotate(s*(0.35+1.2*k));ctx.fillStyle=C.wall;ctx.beginPath();ctx.rect(s<0?-12:0,-o.h,12,o.h);ctx.fill();ctx.stroke();ctx.restore()}ctx.globalAlpha=1;return}
+    ctx.fillStyle=C.wall;ctx.beginPath();ctx.rect(o.x-12,top,24,o.h);ctx.fill();ctx.stroke();ctx.strokeStyle=C.hot;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(o.x-3,top+4);ctx.lineTo(o.x+2,y-4);ctx.stroke();return}
+  ctx.lineWidth=3;ctx.globalAlpha=fade;for(const s of[-14,14]){ctx.beginPath();ctx.moveTo(o.x+s,y);ctx.lineTo(o.x+s,top);ctx.stroke();ctx.fillStyle=C.hot;ctx.beginPath();ctx.arc(o.x+s,top,4,0,7);ctx.fill();ctx.stroke()}
+  ctx.strokeStyle=C.hot;ctx.lineWidth=2;for(let i=0;i<4;i++){const yy=top+10+i*(o.h-18)/3;ctx.beginPath();ctx.moveTo(o.x-14,yy);if(o.cut||o.torn)ctx.quadraticCurveTo(o.x-8,yy+22+40*k,o.x-2,yy+30+50*k);else ctx.lineTo(o.x+14,yy);ctx.stroke();
     if(o.cut||o.torn){ctx.beginPath();ctx.moveTo(o.x+14,yy);ctx.quadraticCurveTo(o.x+8,yy+22+40*k,o.x+2,yy+30+50*k);ctx.stroke()}}ctx.globalAlpha=1}
 let npcW=null;const flyers=[],rings=[];
 // the sky takes the colour of the region under the rider, slowly, so a new region is felt before it is noticed
@@ -1805,7 +1854,7 @@ function beltChip(x,y,w,h,i){ctx.fillStyle=BELTS[i][1];ctx.strokeStyle=C.ink;ctx
   ctx.fillStyle=C.coin;for(let k=0;k<i-7;k++)ctx.fillRect(x+w-5-k*4,y+1,2,h-2)}                 // a gold stripe for each degree past black
 const fmtN=v=>Math.round(v).toLocaleString('en-US');
 const fx=[],wfx=[],home={L:null,R:null},calm=matchMedia('(prefers-reduced-motion:reduce)').matches;const glyphs=[];let seenPop=0,heat=0,seenCombo=0,rushWas=false,ultWas=false,lootWas=false,upsWas=0,chargeWas=0;
-const RAMP={fire:['#ffd23f','#ff8a1f','#d7263d'],rush:['#fff1a8','#f2c230','#c58f00'],ultra:['#ffffff','#ff5a5f','#d7263d']};
+const RAMP={fire:['#ffd23f','#ff8a1f','#d7263d'],rush:['#fff1a8','#f2c230','#c58f00'],ultra:['#ffffff','#b48cff','#7b3fd0']};
 function mode(){const r=sim.r;return r.ult?'ultra':r.rush>0?'rush':'fire'}
 function puff(a,x,y,vx,vy,life,size,kind){if(!calm&&a.length<300)a.push({x,y,vx,vy,life,max:life,size,kind})}
 function burst(x,y,n,spd,dir,spread,kind){for(let i=0;i<n;i++){const a=dir+(Math.random()-0.5)*spread,v=spd*(0.5+Math.random()*0.7);puff(fx,x+Math.cos(a)*30,y+Math.sin(a)*30,Math.cos(a)*v,Math.sin(a)*v,0.2+Math.random()*0.22,2+Math.random()*3,kind)}}
@@ -1875,11 +1924,11 @@ function draw(dt){
     if(p.curve){const c=p.curve;ctx.strokeStyle=LL.line;ctx.lineWidth=LL.w;ctx.beginPath();for(let j=0;j<=c.n;j++)ctx.lineTo(c.X[j],c.Y[j]);ctx.stroke();
       ctx.strokeStyle=C.rail;ctx.lineWidth=3;ctx.beginPath();for(let j=0;j<=c.n;j+=3){const nx=Math.sin(c.TH[j])*9,ny=-Math.cos(c.TH[j])*9;ctx.moveTo(c.X[j]-nx,c.Y[j]-ny);ctx.lineTo(c.X[j]+nx,c.Y[j]+ny)}ctx.stroke();
       if(p.picks)for(const k of p.picks){                                                   // boosts: a pulsing ring and a double arrow, on one face of the line
-        if(k.got){const a=(r.time-k.t)/0.3;if(a<1){ctx.strokeStyle=C.hot;ctx.globalAlpha=1-a;ctx.lineWidth=6;ctx.beginPath();ctx.arc(k.x,k.y,40+a*80,0,7);ctx.stroke();ctx.globalAlpha=1}continue}
+        if(k.got){const a=(r.time-k.t)/0.3;if(a<1){ctx.strokeStyle=C.boost;ctx.globalAlpha=1-a;ctx.lineWidth=6;ctx.beginPath();ctx.arc(k.x,k.y,40+a*80,0,7);ctx.stroke();ctx.globalAlpha=1}continue}
         const pu=0.5+0.5*Math.sin(r.time*9+k.s),al=k.miss?0.25:1;
-        ctx.globalAlpha=al*0.3;ctx.strokeStyle=C.hot;ctx.lineWidth=16;ctx.beginPath();for(let j=Math.max(0,k.i-30);j<=k.i;j+=2)ctx.lineTo(c.X[j]+Math.sin(c.TH[j])*18*k.side,c.Y[j]-Math.cos(c.TH[j])*18*k.side);ctx.stroke();   // a stripe down the face it sits on
+        ctx.globalAlpha=al*0.3;ctx.strokeStyle=C.boost;ctx.lineWidth=16;ctx.beginPath();for(let j=Math.max(0,k.i-30);j<=k.i;j+=2)ctx.lineTo(c.X[j]+Math.sin(c.TH[j])*18*k.side,c.Y[j]-Math.cos(c.TH[j])*18*k.side);ctx.stroke();   // a stripe down the face it sits on
         ctx.globalAlpha=al*(0.75-0.4*pu);ctx.lineWidth=7;ctx.beginPath();ctx.arc(k.x,k.y,52+16*pu,0,7);ctx.stroke();
-        ctx.globalAlpha=al;ctx.fillStyle=C.hot;ctx.beginPath();ctx.arc(k.x,k.y,34,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=7;ctx.lineJoin='miter';
+        ctx.globalAlpha=al;ctx.fillStyle=C.boost;ctx.beginPath();ctx.arc(k.x,k.y,34,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=7;ctx.lineJoin='miter';
         for(const o of[-10,10]){const cx=k.x+Math.cos(k.th)*o,cy=k.y+Math.sin(k.th)*o;ctx.beginPath();ctx.moveTo(cx+Math.cos(k.th+2.3)*16,cy+Math.sin(k.th+2.3)*16);ctx.lineTo(cx,cy);ctx.lineTo(cx+Math.cos(k.th-2.3)*16,cy+Math.sin(k.th-2.3)*16);ctx.stroke()}
         ctx.lineJoin='round';ctx.globalAlpha=1}
       ctx.fillStyle=C.mute;for(let j=14;j<c.n;j+=26){const a=c.TH[j],x=c.X[j],y=c.Y[j];ctx.beginPath();ctx.moveTo(x+Math.cos(a)*11,y+Math.sin(a)*11);ctx.lineTo(x+Math.cos(a+2.5)*10,y+Math.sin(a+2.5)*10);ctx.lineTo(x+Math.cos(a-2.5)*10,y+Math.sin(a-2.5)*10);ctx.fill()}}
@@ -1918,15 +1967,15 @@ function draw(dt){
   // the rider: a ring of computed points. Spin turns it, a roll flips it edge-on, an ultimate also grows lobes.
   const rp=riderPoints(r);
   if(r.ult){if(frameNo%2===0){echo.push(rp.pts);if(echo.length>7)echo.shift()}}else if(echo.length&&frameNo%2===0)echo.shift();
-  echo.forEach((e,i)=>{ctx.globalAlpha=0.07+0.05*i;ctx.strokeStyle=C.hot;ctx.lineWidth=3;trace(e);ctx.stroke()});ctx.globalAlpha=1;
+  echo.forEach((e,i)=>{ctx.globalAlpha=0.07+0.05*i;ctx.strokeStyle=C.ult;ctx.lineWidth=3;trace(e);ctx.stroke()});ctx.globalAlpha=1;
   if(r.onRail){const t=ps[r.pi].tracks[r.ti],f1=sim.tS(t,r.x),q=Math.sqrt(1+f1*f1);ctx.strokeStyle=C.rail;ctx.lineWidth=2;ctx.globalAlpha=0.7;
     for(const m of[-1,1]){const o=r.sideS*(r.b+3)+m*13;ctx.beginPath();ctx.arc(r.x+f1/q*o,r.y-o/q,2.5,0,7);ctx.stroke()}ctx.globalAlpha=1}
-  const flash=r.hitT>0&&Math.floor(r.hitT*20)%2===0,col=flash||r.ult?C.hot:r.rush>0?'#c58f00':r.state===3?C.heavy:r.state===2?C.air:r.onRail?C.rail:C.ink;
+  const flash=r.hitT>0&&Math.floor(r.hitT*20)%2===0,col=flash?C.hot:r.ult?C.ult:r.rush>0?'#c58f00':r.state===3?C.heavy:r.state===2?C.air:r.onRail?C.rail:C.ink;
   if(r.safeT>0&&!flash&&Math.floor(r.time*14)%2===0)ctx.globalAlpha=0.4;
   trace(rp.pts);ctx.fillStyle=r.state===3||flash?col:rp.back?C.back:C.paper;ctx.fill();
   ctx.strokeStyle=col;ctx.lineWidth=r.boostT>0||r.ult||r.rush>0?7:4;ctx.stroke();
   {const n2=rp.pts.length/2,i1=(n2/4|0)*2,i2=(3*n2/4|0)*2;ctx.lineWidth=2.5;ctx.globalAlpha*=0.55;ctx.beginPath();ctx.moveTo(rp.pts[i1],rp.pts[i1+1]);ctx.lineTo(rp.pts[i2],rp.pts[i2+1]);ctx.stroke();ctx.globalAlpha/=0.55}      // a belt across the body: spin and flips can be read at a glance
-  ctx.fillStyle=r.state===3&&!flash?C.paper:C.hot;ctx.beginPath();ctx.arc(r.bx+rp.A*0.55*rp.ca,r.by+rp.A*0.55*rp.sa,3.2,0,7);ctx.fill();
+  ctx.fillStyle=r.state===3&&!flash?C.paper:C.ink;ctx.beginPath();ctx.arc(r.bx+rp.A*0.55*rp.ca,r.by+rp.A*0.55*rp.sa,3.2,0,7);ctx.fill();
   // what is being carried rides on the body, so it turns with every spin, flip and roll: shield plates on the back, the sword held out front
   {const B=r.b*(1-r.sq)*r.scale,A=rp.A,k=r.scale;let cr=Math.cos(r.rollA);if(Math.abs(cr)<0.09)cr=cr<0?-0.09:0.09;
     const P=(lx,ly)=>[r.bx+lx*rp.ca-ly*cr*rp.sa,r.by+lx*rp.sa+ly*cr*rp.ca];
@@ -1993,7 +2042,8 @@ function draw(dt){
 
   ctx.fillStyle=C.ink;ctx.textBaseline='top';ctx.textAlign='left';ctx.font='700 22px '+FONT;ctx.fillText(String(Math.round(r.speed)),12,6);
   {let sx=16+ctx.measureText(String(Math.round(r.speed))).width;const pk=Math.max(0,1-(r.time-r.paceT)/0.6);       // momentum: shown once it is worth showing, and it swells as it grows
-    if(r.pace>=1.05){ctx.fillStyle=pk>0?C.hot:C.mute;ctx.font='700 '+(13+5*pk).toFixed(1)+'px '+FONT;const pt='\u00d7'+r.pace.toFixed(2);ctx.fillText(pt,sx,10-3*pk);sx+=ctx.measureText(pt).width+6}
+    const lk=Math.max(0,1-(r.time-r.lossT)/1.2);                                 // a loss shows in red for a moment; what was lost is written after the message in the middle of the screen
+    if(r.pace>=1.05||lk>0){ctx.fillStyle=lk>0?C.hot:pk>0?C.boost:C.mute;ctx.font='700 '+(13+5*Math.max(pk,lk)).toFixed(1)+'px '+FONT;const pt='\u00d7'+r.pace.toFixed(2);ctx.fillText(pt,sx,10-3*pk);sx+=ctx.measureText(pt).width+6}
     if(r.charge){ctx.fillStyle=C.hot;ctx.font='700 14px '+FONT;ctx.fillText('BOOST x'+r.charge,sx,12)}}
   {const z=sim.zones.find(q=>r.x>=q.x0&&r.x<q.x1);if(z){ctx.fillStyle=z.tint||C.air;ctx.font='700 13px '+FONT;ctx.fillText(z.name||'ZONE',132,r.yoJ>0?78:60)}}
   if(sim.D.idle&&!noteHold){ctx.fillStyle=C.mute;ctx.globalAlpha=0.5+0.3*Math.sin(r.time*3);ctx.fillRect(W/2-74,H*0.3,7,22);ctx.fillRect(W/2-61,H*0.3,7,22);ctx.font='700 14px '+FONT;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('touch to ride',W/2-44,H*0.3+12);ctx.globalAlpha=1;ctx.textBaseline='top'}
@@ -2017,7 +2067,7 @@ function draw(dt){
     const wOf=it=>it.k==='shape'?32:it.n===1?30:50;let wd=16+60+(cb.ult?48:0);for(const it of cb.items)wd+=wOf(it);
     const pop=1+0.45*Math.max(0,1-cage/0.14),y0=72,hh=34,cy=y0+hh/2;let x=MX-wd/2+8;
     ctx.save();ctx.translate(MX,cy);ctx.scale(pop,pop);ctx.translate(-MX,-cy);ctx.globalAlpha=Math.min(1,(1.3-cage)/0.3);
-    ctx.fillStyle=cb.ult?C.hot:C.ink;ctx.beginPath();ctx.rect(MX-wd/2,y0,wd,hh);ctx.fill();ctx.textBaseline='middle';ctx.textAlign='left';
+    ctx.fillStyle=cb.ult?C.ult:C.ink;ctx.beginPath();ctx.rect(MX-wd/2,y0,wd,hh);ctx.fill();ctx.textBaseline='middle';ctx.textAlign='left';
     if(cb.ult){ctx.fillStyle='#fff';ctx.font='700 12px '+FONT;ctx.fillText(sim.PNAME[cb.ult],x,cy+1);x+=48}
     for(const it of cb.items){
       if(it.k==='shape')mini(x+12,cy,22,it.code,C.paper,2.5);
@@ -2027,8 +2077,8 @@ function draw(dt){
         if(it.n!==1){ctx.font='700 11px '+FONT;ctx.fillText('x'+it.n,x+24,cy+1)}}
       x+=wOf(it)}
     ctx.fillStyle=cb.grade?C.coin:'#fff';ctx.font='700 14px '+FONT;ctx.textAlign='right';ctx.fillText('+'+cb.pts,MX+wd/2-8,cy+1);ctx.restore();
-  }else if(r.msgT>0){ctx.globalAlpha=Math.min(1,r.msgT*2);ctx.fillStyle=/hit|crash|fell|slipped|misfire|need|no room|recharging/.test(r.msg)?C.hot:C.ink;ctx.textAlign='center';ctx.textBaseline='top';
-    ctx.font='700 15px '+FONT;ctx.fillText(r.msg,MX,68);ctx.globalAlpha=1}
+  }else if(r.msgT>0){ctx.globalAlpha=Math.min(1,r.msgT*2);const lost=r.time-r.lossT<1.6&&r.lossAmt>=0.005?'   \u2212\u00d7'+r.lossAmt.toFixed(2):'';ctx.fillStyle=lost||/hit|crash|rough|hard landing|fell|slipped|misfire|need|no room|recharging/.test(r.msg)?C.hot:C.ink;ctx.textAlign='center';ctx.textBaseline='top';
+    ctx.font='700 15px '+FONT;ctx.fillText(r.msg+lost,MX,68);ctx.globalAlpha=1}
   // THE MIRROR'S ROUTINE, on the screen: its shapes appear one by one as it performs them, then wait, pulsing, with the score to beat
   {const e=sim.D.enc;if(e&&e.seq&&e.seq.length&&(e.st==='show'||e.st==='turn')){const n=e.seq.length,shown=e.st==='turn'?n:Math.min(n,Math.floor(e.stT/0.42)+1),bw=n*54+(e.st==='turn'?96:16),bx=W/2-bw/2,by=106,pu=e.st==='turn'?0.5+0.5*Math.sin(r.time*6):1;
     ctx.save();ctx.globalAlpha=0.88;ctx.fillStyle=C.ink;ctx.beginPath();ctx.rect(bx,by,bw,46);ctx.fill();ctx.globalAlpha=1;

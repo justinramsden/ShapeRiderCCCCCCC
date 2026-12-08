@@ -1,6 +1,6 @@
 const fs=require('fs');const h=fs.readFileSync(require('path').join(require('path').dirname(require('path').resolve(process.argv[1])),'..','index.html'),'utf8');
 const createSim=new Function(h.split('//SIM-START')[1].split('//SIM-END')[0]+';return createSim')();
-const DEF={g:1400,heavy:1.9,float:0.45,pop:620,spin:7,rail:1,challenge:1,vmin:180,look:1700};
+const DEF={g:1400,heavy:1.9,float:0.45,pop:620,spin:7,rail:1,challenge:1,vmin:50,look:1700};
 for(const mode of['balance','tricks','ignore']){let under=0,top=0,slips=0,pts=0,secs=0,gr=0,tid=0;
 for(const seed of[3,9,27,81,243]){const sim=createSim(seed,Object.assign({},DEF)),r=sim.r,D=sim.D;let was=false,wasSlip=false;
   for(let i=0;i<120*150;i++){const inp={heavy:false,holdMs:0,flat:false,hang:false,emits:[],jump:false,drag:0,ult:0,rush:false};D.attn=1;D.lastInput=r.time;D.since.split=99;

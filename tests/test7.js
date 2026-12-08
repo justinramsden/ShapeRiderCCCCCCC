@@ -1,7 +1,7 @@
 const fs=require('fs');const h=fs.readFileSync(require('path').join(require('path').dirname(require('path').resolve(process.argv[1])),'..','index.html'),'utf8');
 const src=h.split('//SIM-START')[1].split('//SIM-END')[0];
 const createSim=new Function(src+';return createSim')();
-const DEF={g:1400,heavy:1.9,float:0.45,pop:620,spin:7,rail:1,challenge:1,vmin:180,look:1700};
+const DEF={g:1400,heavy:1.9,float:0.45,pop:620,spin:7,rail:1,challenge:1,vmin:50,look:1700};
 // a player who jumps every 1.6 s wherever they are and traces one shape straight away, then does nothing
 function run(seed,chain,delay){
   const sim=createSim(seed,Object.assign({},DEF)),r=sim.r;let nextJump=1,tAir=0,done=false,id=0,hangT=0;const res={clean:0,sketchy:0,crash:0,none:0};let lastMsgT=0;

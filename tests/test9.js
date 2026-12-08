@@ -1,7 +1,7 @@
 // forks: force them often, try staying and switching, check commits and falls
 const fs=require('fs');const h=fs.readFileSync(require('path').join(require('path').dirname(require('path').resolve(process.argv[1])),'..','index.html'),'utf8');new Function(h.match(/<script>([\s\S]*?)<\/script>/)[1]);
 const createSim=new Function(h.split('//SIM-START')[1].split('//SIM-END')[0]+';return createSim')();
-const DEF={g:1400,heavy:1.9,float:0.45,pop:620,hold:1,spin:7,rail:1,challenge:1,vmin:180,look:1700};
+const DEF={g:1400,heavy:1.9,float:0.45,pop:620,hold:1,spin:7,rail:1,challenge:1,vmin:50,look:1700};
 for(const mode of['stay','switch','hoppy']){const res={forks:0,high:0,low:0,falls:0,hits:0,types:[0,0,0],sw:[0,0,0],minSep:1e9,endSep:1e9,slow:0};
 for(const seed of[3,9,27,81,243,729]){const sim=createSim(seed,Object.assign({},DEF)),r=sim.r,D=sim.D;let lastP=null,started=null;
   for(let i=0;i<120*200;i++){const inp={heavy:false,holdMs:0,flat:false,hang:false,emits:[],jump:false,drag:0,ult:0};D.attn=1;D.lastInput=r.time;D.since.fork=Math.max(D.since.fork,30);
